@@ -135,7 +135,7 @@ pub fn journey() -> Vec<(&'static str, &'static str, &'static str, Vec<&'static 
         ("company-search", "Search", "Search by company name, browse the paginated company list, or screen companies with a financial expression. Search and listing return the original company URL path as symbol.", vec!["/v1/company-search", "/v1/list-of-company", "/api/v1/screen"]),
         ("company-overview", "Company overview", "Company profile, basic finance, business description, analysis, and documents.", vec!["/api/v1/company-profile", "/api/v1/basic-financials", "/api/v1/company-documents"]),
         ("finance", "Finance", "Peer comparison, quarterly and annual profit and loss, balance sheet, cash flow, ratios, shareholding pattern and distribution. Only symbol is required; its URL selects standalone or consolidated data.", vec!["/api/v1/peer-comparison", "/api/v1/quarterly-profit-loss", "/api/v1/profit-loss", "/api/v1/balance-sheet", "/api/v1/cash-flow", "/api/v1/ratios", "/api/v1/shareholding-pattern", "/api/v1/shareholdings/distribution"]),
-        ("ipo", "IPO", "Mainboard and SME IPO listings, company details, GMP history, subscription data and analyst reviews.", IPO_ROUTES.iter().map(|(path, _)| *path).collect()),
+        ("ipo", "IPO", "Mainboard and SME IPO listings, company details, timetables and subscription data.", IPO_ROUTES.iter().map(|(path, _)| *path).collect()),
         ("internal", "Internal", "Supplementary ownership, corporate actions, results calendar, IPO listings and details, full-company extraction, and service endpoints. Documented only in dev mode.", vec![
             "/api/v1/daily-price-ratios", "/api/v1/annual-price-ratios",
             "/api/v1/shareholdings/summary", "/api/v1/shareholdings/ownership-current", "/api/v1/shareholdings/ownership-history",
@@ -436,11 +436,11 @@ pub const IPO_ROUTES: &[(&str, &str)] = &[
 
 fn ipo_description(path: &str) -> &'static str {
     match path {
-        "/api/v1/ipos" => "Mainboard or SME IPOs: id, name, open and close dates, price band (low, high), lot size (shares, value), issue size in INR crores, GMP and subscription multiple. Items are grouped by section (current, recent, past); use page for older IPOs. Scraped from ipoguru.in and cached.",
-        "/api/v1/ipo" => "IPO detail by id: timetable, news articles, issue summary, lot size, strengths and risks, financials, valuation, objects of issue, anchors, about, documents, bankers and FAQ. Sections are named top-level objects. Metric comparisons are keyed by metric (for example eps.preIssue and eps.postIssue). Numbers are JSON numbers; dates are ISO 8601 timestamps with an explicit timezone. Date-only source values use midnight India time (+05:30), not a known event time. Unavailable sections are null. Source metadata, URLs and fetchedAt are omitted.",
-        "/api/v1/ipo-gmp" => "GMP chart as date/value points (ISO 8601 timestamp with India offset and numeric INR value), day-wise GMP, timetable, expected listing, GMP reliability, Kostak and Subject-to-Sauda rates, company and FAQ. Sections are named top-level objects; unavailable sections are null.",
-        "/api/v1/ipo-subscription" => "Live bidding, allotment odds, insights, day-wise subscription history, timetable, anchor investors, how to read the data, and FAQ.",
-        _ => "Verdict and score, detailed review, analyst reviews, latest IPO reviews and FAQ.",
+        "/api/v1/ipos" => "Mainboard or SME IPOs: id, name, open and close dates, price band (low, high), lot size (shares, value), issue size in INR crores, GMP and subscription multiple. Items are grouped by section (current, recent, past); use page for more. lotSize.value is one lot at the upper price. Values the current source does not publish, including GMP, are null. Cached.",
+        "/api/v1/ipo" => "IPO detail by id: timetable, news articles, issue summary, lot size, strengths and risks, financials, valuation, objects of issue, anchors, about, documents, bankers and FAQ. Sections are named top-level objects. Metric comparisons are keyed by metric (for example eps.preIssue and eps.postIssue). Numbers are JSON numbers; dates are ISO 8601 timestamps with an explicit timezone. Date-only source values use midnight India time (+05:30), not a known event time. valuation.eps and valuation.pe are post-issue. Unavailable sections are null; the current source has no news or anchor investor table. Source metadata, URLs and fetchedAt are omitted.",
+        "/api/v1/ipo-gmp" => "The current source does not publish GMP, so GMP fields are null and chart is empty; timetable, issue price and company are available. Contract: GMP chart as date/value points (ISO 8601 timestamp with India offset and numeric INR value), day-wise GMP, timetable, expected listing, GMP reliability, Kostak and Subject-to-Sauda rates, company and FAQ. Sections are named top-level objects; unavailable sections are null.",
+        "/api/v1/ipo-subscription" => "Live bidding, allotment odds, insights, day-wise subscription history, timetable, anchor investors, how to read the data, and FAQ. Unavailable sections are null.",
+        _ => "Verdict and score, detailed review, analyst reviews, latest IPO reviews and FAQ. The current source does not publish reviews, so these are null.",
     }
 }
 
@@ -454,7 +454,7 @@ fn ipo_operations() -> Vec<(String, Value)> {
                 { "name": "page", "in": "query", "required": false, "description": "One-based page of older IPOs; the response nextPage is null on the last page.", "schema": { "type": "integer", "minimum": 1 }, "example": 1 },
             ])
         } else {
-            json!([{ "name": "id", "in": "query", "required": true, "description": "IPO id returned by the IPO list (the slug of its ipoguru URL).", "schema": { "type": "string", "maxLength": 120 }, "example": "eaaa-india-alternatives-ipo" }])
+            json!([{ "name": "id", "in": "query", "required": true, "description": "IPO id returned by the IPO list (a lowercase slug).", "schema": { "type": "string", "maxLength": 120 }, "example": "oswal-cables-ipo" }])
         };
         for path in [canonical.to_string(), canonical.replace("/api/v1", "/v1")] {
             let operation = path.replace(|c: char| !c.is_alphanumeric(), "_").trim_matches('_').to_string();
