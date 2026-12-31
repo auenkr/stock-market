@@ -12,7 +12,7 @@ pub struct Config {
     /// Politeness delay after uncached upstream detail fetches (ms). Matches
     /// the TypeScript adapter default; tests set it to 0.
     pub source_pacing_ms: u64,
-    /// IPO data source (scraped, cached).
+    /// Base URL of the IPO provider constructed in main.rs.
     pub ipo_base_url: String,
 }
 
@@ -37,7 +37,7 @@ impl Config {
             source_username: env("SOURCE_USERNAME", ""),
             source_password: env("SOURCE_PASSWORD", ""),
             source_pacing_ms: env("SOURCE_PACING_MS", "1200").parse().unwrap_or(1200),
-            ipo_base_url: env("IPO_SOURCE_BASE_URL", "https://www.ipoguru.in"),
+            ipo_base_url: env("IPO_SOURCE_BASE_URL", "https://www.ipoji.com"),
         }
     }
 

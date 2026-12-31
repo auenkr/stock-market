@@ -99,17 +99,17 @@ fn homepage(origin: &str, environment: &str) -> String {
         <section id="call-the-api"><h2>Call the API</h2>
         <pre><code>curl --get "{origin}/v1/profit-loss" --data-urlencode "symbol=/company/RELIANCE/consolidated/"</code></pre></section>
         <section id="ipo-api"><h2>IPO data</h2>
-        <p>Browse Mainboard and SME IPOs and retrieve company details, grey market premium (GMP), subscription history, and reviews. IPO data is scraped from IPO Guru, cached, and reused on subsequent requests.</p>
+        <p>Browse Mainboard and SME IPOs and retrieve company details, timetables, and subscription history. IPO data comes from IPO Ji and is cached. The source does not publish grey market premium (GMP) or analyst reviews, so those fields are currently <code>null</code>.</p>
         <h3>List IPOs</h3><p><code>type</code> is required; use <code>mainboard</code> or <code>sme</code>. The optional one-based <code>page</code> selects older listings.</p>
         <pre><code>curl "{origin}/v1/ipos?type=mainboard"
 curl "{origin}/v1/ipos?type=sme&amp;page=2"</code></pre>
         <p>Each listing includes an <code>id</code> used to fetch its detail pages, along with the name, status, open and close dates, price band, lot size, issue size, GMP, and subscription multiple.</p>
         <h3>IPO detail endpoints</h3><ul>
-          <li><code>GET /v1/ipo?id=&lt;id&gt;</code> — issue summary, timetable, news, financials, valuation, strengths and risks, objects, anchors, documents, and FAQ.</li>
-          <li><code>GET /v1/ipo-gmp?id=&lt;id&gt;</code> — GMP chart and history, expected listing, timetable, Kostak and Sauda, and FAQ.</li>
-          <li><code>GET /v1/ipo-subscription?id=&lt;id&gt;</code> — live bidding, allotment odds, day-wise history, anchors, insights, and FAQ.</li>
-          <li><code>GET /v1/ipo-review?id=&lt;id&gt;</code> — verdict and score, detailed and analyst reviews, and FAQ.</li>
-        </ul><p>For example, append <code>?id=eaaa-india-alternatives-ipo</code> to any detail endpoint. The same endpoints are available under <code>/api/v1/</code>. Responses are cached for reuse; listings for 10 minutes, GMP and subscription for 5 minutes, and detail and review for 30 minutes.</p></section>
+          <li><code>GET /v1/ipo?id=&lt;id&gt;</code> — issue summary, timetable, financials, valuation, strengths and risks, objects, documents, and FAQ.</li>
+          <li><code>GET /v1/ipo-gmp?id=&lt;id&gt;</code> — issue price, timetable, and company; GMP values are currently <code>null</code>.</li>
+          <li><code>GET /v1/ipo-subscription?id=&lt;id&gt;</code> — live bidding, allotment odds, day-wise history, insights, and FAQ.</li>
+          <li><code>GET /v1/ipo-review?id=&lt;id&gt;</code> — verdict and analyst reviews; currently <code>null</code>.</li>
+        </ul><p>For example, append <code>?id=oswal-cables-ipo</code> to any detail endpoint. The same endpoints are available under <code>/api/v1/</code>. Responses are cached for reuse; listings for 10 minutes, GMP and subscription for 5 minutes, and detail and review for 30 minutes.</p></section>
         <p>{internal_note}</p>
         <section id="screening">{SCREENING_GUIDE}</section>
         {API_REFERENCE}
@@ -580,13 +580,16 @@ mod public_tests {
         let config = Config::from_env();
         let fixture_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let fixture_address = fixture_listener.local_addr().unwrap();
-        let fixture = axum::Router::new().route("/mainboard-ipos", get(|| async { Html(r#"<h2 id="current-h">x</h2><table class="lt"><tbody><tr><td class="lt-ipo"><a href="https://x/ipo/acme-ipo" class="lt-name">Acme IPO</a></td></tr></tbody></table>"#) }))
+        let fixture = axum::Router::new()
+            .route("/ipo/current-ipo", get(|| async { Html(r#"<article class="ipo-card" data-agent-href="/ipo/acme-ipo"><h3 class="ipo-card-name">Acme IPO</h3></article>"#) }))
+            .route("/ipo/upcoming-ipo", get(|| async { Html("") }))
+            .route("/ipo/listed-ipo", get(|| async { Html(r#"<article class="ipo-card" data-agent-href="/ipo/old-ipo"><h3 class="ipo-card-name">Old IPO</h3></article>"#) }))
             .route("/api/company/search/", get(|| async {
             Json(json!([{ "name": "Reliance", "url": "/company/RELIANCE/consolidated/" }]))
         }));
         let fixture_server = tokio::spawn(async move { axum::serve(fixture_listener, fixture).await.unwrap() });
         let source = crate::source::Source::new(format!("http://{fixture_address}"), None, None, 0);
-        let ipo = crate::ipo::Ipo::new(format!("http://{fixture_address}"), None);
+        let ipo = crate::ipo::Ipo::new(std::sync::Arc::new(crate::ipo::ipoji::IpoJi::new(&format!("http://{fixture_address}"))), None);
         let state = AppState { config, provider: Provider::new(source), ipo };
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();

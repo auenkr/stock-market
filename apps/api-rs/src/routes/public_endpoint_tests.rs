@@ -47,7 +47,7 @@ impl TestApp {
         let state = AppState {
             config,
             provider: Provider::new(crate::source::Source::new(source_base.clone(), None, None, 0)),
-            ipo: crate::ipo::Ipo::new(source_base, None),
+            ipo: crate::ipo::Ipo::new(std::sync::Arc::new(crate::ipo::ipoji::IpoJi::new(&source_base)), None),
         };
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());

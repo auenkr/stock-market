@@ -13,7 +13,7 @@ mod routes;
 mod session;
 mod source;
 
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 #[tokio::main]
 async fn main() {
@@ -44,7 +44,10 @@ async fn main() {
     } else {
         None
     };
-    let ipo = ipo::Ipo::new(config.ipo_base_url.clone(), cache.clone());
+    let ipo = ipo::Ipo::new(
+        Arc::new(ipo::ipoji::IpoJi::new(&config.ipo_base_url)),
+        cache.clone(),
+    );
     let source = source::Source::new(
         config.source_base_url.clone(),
         config.source_credentials(),
